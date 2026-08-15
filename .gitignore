@@ -1,0 +1,13 @@
+# The NVIDIA API key is read from the environment or an untracked .env
+.env
+.env.*
+
+__pycache__/
+*.py[cod]
+.venv/
+
+.DS_Store
+
+# Scratch audio from protocol testing
+*.wav
+*.aiff

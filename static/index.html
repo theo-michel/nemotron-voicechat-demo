@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Nemotron 3 VoiceChat — full-duplex demo</title>
+<style>
+  :root {
+    --bg: #0a0d12;
+    --panel: #121721;
+    --panel-2: #171d29;
+    --line: #232b3a;
+    --text: #e6ebf4;
+    --dim: #8794ab;
+    --agent: #76b900;
+    --user: #4da3ff;
+    --bad: #ff5d5d;
+    --warn: #ffb020;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(1100px 700px at 50% -10%, #16202c 0%, var(--bg) 60%);
+    color: var(--text);
+    font: 14px/1.5 ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 18px 24px; border-bottom: 1px solid var(--line);
+  }
+  h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  .sub { color: var(--dim); font-size: 12px; font-family: ui-monospace, SFMono-Regular, monospace; }
+  .spacer { flex: 1; }
+  .pill {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .09em; font-weight: 700;
+    padding: 5px 11px; border-radius: 999px;
+    background: #1b2331; color: var(--dim); border: 1px solid var(--line);
+  }
+  .pill.ok   { background: rgba(118,185,0,.14); color: var(--agent); border-color: rgba(118,185,0,.4); }
+  .pill.warn { background: rgba(255,176,32,.14); color: var(--warn); border-color: rgba(255,176,32,.4); }
+  .pill.bad  { background: rgba(255,93,93,.14); color: var(--bad); border-color: rgba(255,93,93,.4); }
+
+  main {
+    display: grid; grid-template-columns: 380px 1fr; gap: 20px;
+    padding: 20px 24px 28px; max-width: 1280px; margin: 0 auto; align-items: start;
+  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 18px;
+  }
+  .card + .card { margin-top: 16px; }
+  .card h2 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--dim); margin: 0 0 12px; font-weight: 700;
+  }
+
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 8px 0 4px; }
+  .orb {
+    --level: 0;
+    width: 132px; height: 132px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 38%, #9ae02a, #4d7a00 70%);
+    transform: scale(calc(1 + var(--level) * .17));
+    box-shadow: 0 0 calc(18px + var(--level) * 60px) rgba(118,185,0, calc(.22 + var(--level) * .55));
+    transition: transform .07s linear, box-shadow .07s linear;
+  }
+  .turn { font-size: 12px; color: var(--dim); letter-spacing: .05em; text-transform: uppercase; font-weight: 650; }
+  .turn.user  { color: var(--user); }
+  .turn.agent { color: var(--agent); }
+  .turn.think { color: var(--warn); }
+
+  .meters { width: 100%; display: grid; gap: 9px; margin-top: 2px; }
+  .meter { display: grid; grid-template-columns: 46px 1fr; align-items: center; gap: 10px; }
+  .meter span { font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .07em; }
+  .track { height: 6px; background: #1c2434; border-radius: 4px; overflow: hidden; }
+  .fill { height: 100%; transform-origin: left; transform: scaleX(0); transition: transform .06s linear; border-radius: 4px; }
+  #mic-bar { background: var(--user); }
+  #agent-bar { background: var(--agent); }
+
+  .controls { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 16px; }
+  button {
+    font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 9px;
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer;
+  }
+  button:hover:not(:disabled) { background: #1e2635; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary { background: var(--agent); border-color: var(--agent); color: #0a0d12; flex: 1; }
+  button.primary:hover:not(:disabled) { background: #86cf07; }
+  button.primary.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+  button.primary.danger:hover:not(:disabled) { background: #ff7373; }
+  button.active { border-color: var(--warn); color: var(--warn); }
+
+  textarea, select {
+    width: 100%; font: inherit; color: var(--text);
+    background: #0e131c; border: 1px solid var(--line); border-radius: 9px; padding: 10px;
+  }
+  textarea { min-height: 92px; resize: vertical; line-height: 1.45; }
+  select { margin-bottom: 9px; }
+  .hint { color: var(--dim); font-size: 11.5px; margin-top: 9px; }
+
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .stat { background: #0e131c; border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; }
+  .stat b { display: block; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 15px; font-weight: 600; }
+  .stat span { font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .07em; }
+
+  #transcript {
+    height: 46vh; min-height: 300px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 10px; padding-right: 6px;
+  }
+  #transcript:empty::after {
+    content: "Press Start talking, then just speak — you can interrupt mid-sentence.";
+    color: var(--dim); font-style: italic; margin: auto; text-align: center; max-width: 34ch;
+  }
+  .bubble { max-width: 78%; padding: 9px 13px; border-radius: 13px; opacity: .82; }
+  .bubble.done { opacity: 1; }
+  .bubble .who { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 3px; font-weight: 700; }
+  .bubble.user  { align-self: flex-end; background: rgba(77,163,255,.12); border: 1px solid rgba(77,163,255,.3); }
+  .bubble.user .who  { color: var(--user); }
+  .bubble.agent { align-self: flex-start; background: rgba(118,185,0,.1); border: 1px solid rgba(118,185,0,.28); }
+  .bubble.agent .who { color: var(--agent); }
+  .bubble .body { white-space: pre-wrap; word-break: break-word; }
+
+  #log {
+    height: 168px; overflow-y: auto; background: #080b10;
+    border: 1px solid var(--line); border-radius: 9px; padding: 9px;
+    font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11.5px; line-height: 1.6;
+  }
+  .log-row { white-space: pre-wrap; word-break: break-all; }
+  .log-rx   { color: #7fd3ff; }
+  .log-tx   { color: #b6e26a; }
+  .log-info { color: var(--dim); }
+  .log-warn { color: var(--warn); }
+  .log-err  { color: var(--bad); }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row .spacer { flex: 1; }
+  .mini { padding: 5px 10px; font-size: 12px; font-weight: 500; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Nemotron 3 VoiceChat</h1>
+  <span class="sub" id="upstream">loading…</span>
+  <div class="spacer"></div>
+  <span class="pill" id="status">idle</span>
+</header>
+
+<main>
+  <section>
+    <div class="card">
+      <div class="stage">
+        <div class="orb" id="orb"></div>
+        <div class="turn" id="turn">not connected</div>
+        <div class="meters">
+          <div class="meter"><span>You</span><div class="track"><div class="fill" id="mic-bar"></div></div></div>
+          <div class="meter"><span>Agent</span><div class="track"><div class="fill" id="agent-bar"></div></div></div>
+        </div>
+      </div>
+      <div class="controls">
+        <button id="connect" class="primary">Start talking</button>
+        <button id="mute" disabled>Mute</button>
+        <button id="flush" disabled title="Drop any agent audio still queued locally">Cut audio</button>
+      </div>
+      <p class="hint">Full duplex: the model listens while it speaks, so barge in whenever you like. Headphones recommended — on speakers the agent can hear itself.</p>
+    </div>
+
+    <div class="card">
+      <h2>Persona</h2>
+      <select id="presets">
+        <option value="">Presets…</option>
+        <option value="You are a warm, concise voice assistant. Keep replies to one or two sentences unless asked for detail.">Concise assistant</option>
+        <option value="You are an upbeat radio host interviewing the user. Ask short follow-up questions and react with genuine enthusiasm.">Radio host</option>
+        <option value="You are a patient French tutor. Speak mostly English, weave in simple French phrases, and gently correct the user's pronunciation.">French tutor</option>
+        <option value="You are the voice of a small mobile robot with an arm. You are curious about the physical world, literal, and a little deadpan.">Robot</option>
+      </select>
+      <textarea id="persona" placeholder="Optional system prompt / role. Applied when the session opens.">You are a warm, concise voice assistant. Keep replies to one or two sentences unless asked for detail.</textarea>
+      <p class="hint">Edit before connecting — instructions apply at session start.</p>
+    </div>
+
+    <div class="card">
+      <h2>Session</h2>
+      <div class="stats">
+        <div class="stat"><b id="stat-latency">—</b><span>reply latency</span></div>
+        <div class="stat"><b id="stat-buffer">0 ms</b><span>audio buffered</span></div>
+        <div class="stat"><b id="stat-sent">0</b><span>frames sent</span></div>
+        <div class="stat"><b id="stat-recv">0</b><span>events received</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h2>Transcript</h2>
+      <div id="transcript"></div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <h2 style="margin:0">Protocol events</h2>
+        <div class="spacer"></div>
+        <button id="clear-log" class="mini">Clear</button>
+      </div>
+      <div id="log" style="margin-top:10px"></div>
+    </div>
+  </section>
+</main>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
