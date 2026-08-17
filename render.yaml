@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: nemotron-voicechat-demo
+    runtime: python
+    plan: free
+    region: oregon
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /config
+    envVars:
+      # Render assigns $PORT; binding loopback would make the service unreachable.
+      - key: HOST
+        value: 0.0.0.0
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      # Set in the dashboard, never committed. The proxy exits at boot without it.
+      - key: NVIDIA_API_KEY
+        sync: false

@@ -1,0 +1,2 @@
+# Mirrors the PEP 723 header in server.py, which `uv run server.py` uses locally.
+aiohttp>=3.9,<4

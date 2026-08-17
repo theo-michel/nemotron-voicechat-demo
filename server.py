@@ -155,8 +155,9 @@ def build_app(ws_url: str, model: str, function_id: str, api_key: str) -> web.Ap
 def main() -> None:
     sys.stdout.reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8777)
+    # A PaaS assigns the port and requires binding all interfaces; locally we stay on loopback.
+    parser.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8777)))
     parser.add_argument(
         "--ws-url",
         default=os.environ.get("NEMOTRON_WS_URL", DEFAULT_WS_URL),
